@@ -49,24 +49,32 @@ fn parse_addrs(evm: Option<&str>, solana: Option<&str>) -> AppResult<Vec<(Addres
     for (kind, raw) in [(AddressKind::Evm, evm), (AddressKind::Solana, solana)] {
         if let Some(a) = raw.map(str::trim).filter(|a| !a.is_empty()) {
             if !kind.is_valid(a) {
-                let label = if kind == AddressKind::Evm { "EVM" } else { "Solana" };
+                let label = if kind == AddressKind::Evm {
+                    "EVM"
+                } else {
+                    "Solana"
+                };
                 return Err(AppError::BadRequest(format!("invalid {label} address")));
             }
             out.push((kind, kind.normalize(a)));
         }
     }
     if out.is_empty() {
-        return Err(AppError::BadRequest("provide at least one of: evm, solana".into()));
+        return Err(AppError::BadRequest(
+            "provide at least one of: evm, solana".into(),
+        ));
     }
     Ok(out)
 }
 
 async fn register_watched(s: &AppState, network: NetworkId, address: &str) -> AppResult<()> {
-    sqlx::query("INSERT INTO watched_addresses (address, network) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-        .bind(address)
-        .bind(network.as_str())
-        .execute(&s.db)
-        .await?;
+    sqlx::query(
+        "INSERT INTO watched_addresses (address, network) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(address)
+    .bind(network.as_str())
+    .execute(&s.db)
+    .await?;
     Ok(())
 }
 
@@ -79,7 +87,11 @@ async fn get_prices(s: &AppState) -> AppResult<HashMap<String, PriceInfo>> {
     Ok(p)
 }
 
-async fn balances_cached(s: &AppState, net: NetworkId, address: &str) -> AppResult<Vec<RawBalance>> {
+async fn balances_cached(
+    s: &AppState,
+    net: NetworkId,
+    address: &str,
+) -> AppResult<Vec<RawBalance>> {
     let key = balances_key(net.as_str(), address);
     if let Some(b) = s.cache.get(&key).await {
         return Ok(b);
@@ -132,10 +144,10 @@ async fn fees(State(s): State<AppState>) -> AppResult<Json<Vec<FeeDto>>> {
     for net in NetworkId::ALL {
         let chain = s.providers.chain.clone();
         tasks.push(async move {
-            chain
-                .fee_usd(net)
-                .await
-                .map(|fee| FeeDto { network: net.as_str().to_string(), fee_usd: fee })
+            chain.fee_usd(net).await.map(|fee| FeeDto {
+                network: net.as_str().to_string(),
+                fee_usd: fee,
+            })
         });
     }
     let fees = try_join_all(tasks).await?;
@@ -168,7 +180,10 @@ struct PortfolioResponse {
     updated_at: DateTime<Utc>,
 }
 
-async fn portfolio(State(s): State<AppState>, Query(q): Query<PortfolioQuery>) -> AppResult<Json<PortfolioResponse>> {
+async fn portfolio(
+    State(s): State<AppState>,
+    Query(q): Query<PortfolioQuery>,
+) -> AppResult<Json<PortfolioResponse>> {
     let addrs = parse_addrs(q.evm.as_deref(), q.solana.as_deref())?;
     let prices = get_prices(&s).await?;
 
@@ -186,8 +201,13 @@ async fn portfolio(State(s): State<AppState>, Query(q): Query<PortfolioQuery>) -
     let mut tokens = Vec::new();
     for spec in CATALOG {
         let id = spec.id();
-        let Some(b) = balances.iter().find(|b| b.token_id == id) else { continue };
-        let p = prices.get(spec.symbol).copied().unwrap_or(PriceInfo { price_usd: 1.0, change_24h: 0.0 });
+        let Some(b) = balances.iter().find(|b| b.token_id == id) else {
+            continue;
+        };
+        let p = prices.get(spec.symbol).copied().unwrap_or(PriceInfo {
+            price_usd: 1.0,
+            change_24h: 0.0,
+        });
         tokens.push(TokenDto {
             id,
             symbol: spec.symbol,
@@ -200,7 +220,11 @@ async fn portfolio(State(s): State<AppState>, Query(q): Query<PortfolioQuery>) -
         });
     }
     let total_usd = tokens.iter().map(|t| t.value_usd).sum();
-    Ok(Json(PortfolioResponse { tokens, total_usd, updated_at: Utc::now() }))
+    Ok(Json(PortfolioResponse {
+        tokens,
+        total_usd,
+        updated_at: Utc::now(),
+    }))
 }
 
 #[derive(Deserialize)]
@@ -226,7 +250,10 @@ struct TxRow {
     confirmed_at: Option<DateTime<Utc>>,
 }
 
-async fn history(State(s): State<AppState>, Query(q): Query<HistoryQuery>) -> AppResult<Json<Value>> {
+async fn history(
+    State(s): State<AppState>,
+    Query(q): Query<HistoryQuery>,
+) -> AppResult<Json<Value>> {
     let addrs = parse_addrs(q.evm.as_deref(), q.solana.as_deref())?;
     for net in NetworkId::ALL {
         if let Some((_, addr)) = addrs.iter().find(|(k, _)| *k == net.kind()) {
@@ -266,10 +293,14 @@ struct QuoteResp {
 }
 
 async fn quote(State(s): State<AppState>, Json(req): Json<QuoteReq>) -> AppResult<Json<QuoteResp>> {
-    let from = find_token(&req.from_token_id).ok_or_else(|| AppError::BadRequest("unknown from_token_id".into()))?;
-    let to = find_token(&req.to_token_id).ok_or_else(|| AppError::BadRequest("unknown to_token_id".into()))?;
+    let from = find_token(&req.from_token_id)
+        .ok_or_else(|| AppError::BadRequest("unknown from_token_id".into()))?;
+    let to = find_token(&req.to_token_id)
+        .ok_or_else(|| AppError::BadRequest("unknown to_token_id".into()))?;
     if from.id() == to.id() {
-        return Err(AppError::BadRequest("from and to tokens must differ".into()));
+        return Err(AppError::BadRequest(
+            "from and to tokens must differ".into(),
+        ));
     }
     if !valid_amount(req.amount) {
         return Err(AppError::BadRequest("invalid amount".into()));
@@ -306,11 +337,16 @@ struct TxMeta {
     amount_out: Option<f64>,
 }
 
-async fn broadcast(State(s): State<AppState>, Json(req): Json<BroadcastReq>) -> AppResult<Json<Value>> {
+async fn broadcast(
+    State(s): State<AppState>,
+    Json(req): Json<BroadcastReq>,
+) -> AppResult<Json<Value>> {
     let net = parse_network(&req.network)?;
     let m = &req.meta;
     if req.signed_tx.trim().is_empty() || req.signed_tx.len() > 16_384 {
-        return Err(AppError::BadRequest("signed_tx is empty or too large".into()));
+        return Err(AppError::BadRequest(
+            "signed_tx is empty or too large".into(),
+        ));
     }
     let spec = find_token(&m.token_id)
         .filter(|t| t.network == net)
@@ -347,8 +383,15 @@ async fn broadcast(State(s): State<AppState>, Json(req): Json<BroadcastReq>) -> 
                 .as_deref()
                 .filter(|a| dk.is_valid(a))
                 .map(|a| dk.normalize(a))
-                .ok_or_else(|| AppError::BadRequest("invalid to_address for destination network".into()))?;
-            ("swapped", to.clone(), Some(to_spec.id()), Some((to_spec.network, to)))
+                .ok_or_else(|| {
+                    AppError::BadRequest("invalid to_address for destination network".into())
+                })?;
+            (
+                "swapped",
+                to.clone(),
+                Some(to_spec.id()),
+                Some((to_spec.network, to)),
+            )
         }
         _ => return Err(AppError::BadRequest("kind must be 'send' or 'swap'".into())),
     };
@@ -375,16 +418,23 @@ async fn broadcast(State(s): State<AppState>, Json(req): Json<BroadcastReq>) -> 
     register_watched(&s, net, &from).await?;
     s.cache.del(&balances_key(net.as_str(), &from)).await;
     if let Some((dest_net, dest_addr)) = dest {
-        s.cache.del(&balances_key(dest_net.as_str(), &dest_addr)).await;
+        s.cache
+            .del(&balances_key(dest_net.as_str(), &dest_addr))
+            .await;
     }
     Ok(Json(json!({ "tx_hash": tx_hash, "status": "pending" })))
 }
 
-async fn tx_status(State(s): State<AppState>, Path((network, hash)): Path<(String, String)>) -> AppResult<Json<Value>> {
+async fn tx_status(
+    State(s): State<AppState>,
+    Path((network, hash)): Path<(String, String)>,
+) -> AppResult<Json<Value>> {
     let net = parse_network(&network)?;
     if hash.is_empty() || hash.len() > 128 {
         return Err(AppError::BadRequest("invalid transaction hash".into()));
     }
     let status = s.providers.chain.tx_status(net, &hash).await?;
-    Ok(Json(json!({ "tx_hash": hash, "network": net.as_str(), "status": status.as_str() })))
+    Ok(Json(
+        json!({ "tx_hash": hash, "network": net.as_str(), "status": status.as_str() }),
+    ))
 }

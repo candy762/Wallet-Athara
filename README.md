@@ -17,4 +17,3 @@ Open the folder in Android Studio and let it sync (toolchain versions match your
 
 Assets: stablecoins only. USDC on Base, Arbitrum, Optimism, Solana; USDT on Arbitrum, Optimism, Solana
 (USDT is not officially issued on Base). Swap supports same-network swaps and bridge-style cross-network swaps.
-# Wallet-Athara

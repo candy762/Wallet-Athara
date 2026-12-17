@@ -40,8 +40,12 @@ impl Cache {
     }
 
     pub async fn set<T: Serialize>(&self, key: &str, value: &T, ttl_secs: u64) {
-        let Some(mut conn) = self.conn.clone() else { return };
-        let Ok(json) = serde_json::to_string(value) else { return };
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let Ok(json) = serde_json::to_string(value) else {
+            return;
+        };
         let res: redis::RedisResult<()> = conn.set_ex(key, json, ttl_secs).await;
         if let Err(e) = res {
             warn!("cache set failed: {e}");
@@ -49,7 +53,9 @@ impl Cache {
     }
 
     pub async fn del(&self, key: &str) {
-        let Some(mut conn) = self.conn.clone() else { return };
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
         let res: redis::RedisResult<()> = conn.del(key).await;
         if let Err(e) = res {
             warn!("cache del failed: {e}");

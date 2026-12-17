@@ -16,9 +16,13 @@ impl AddressKind {
     pub fn is_valid(self, s: &str) -> bool {
         match self {
             AddressKind::Evm => {
-                s.len() == 42 && s.starts_with("0x") && s[2..].chars().all(|c| c.is_ascii_hexdigit())
+                s.len() == 42
+                    && s.starts_with("0x")
+                    && s[2..].chars().all(|c| c.is_ascii_hexdigit())
             }
-            AddressKind::Solana => (32..=44).contains(&s.len()) && s.chars().all(|c| BASE58.contains(c)),
+            AddressKind::Solana => {
+                (32..=44).contains(&s.len()) && s.chars().all(|c| BASE58.contains(c))
+            }
         }
     }
 
@@ -41,7 +45,12 @@ pub enum NetworkId {
 }
 
 impl NetworkId {
-    pub const ALL: [NetworkId; 4] = [NetworkId::Base, NetworkId::Arbitrum, NetworkId::Optimism, NetworkId::Solana];
+    pub const ALL: [NetworkId; 4] = [
+        NetworkId::Base,
+        NetworkId::Arbitrum,
+        NetworkId::Optimism,
+        NetworkId::Solana,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -95,13 +104,41 @@ impl TokenSpec {
 }
 
 pub static CATALOG: &[TokenSpec] = &[
-    TokenSpec { symbol: "USDC", name: "USD Coin", network: NetworkId::Base },
-    TokenSpec { symbol: "USDC", name: "USD Coin", network: NetworkId::Arbitrum },
-    TokenSpec { symbol: "USDC", name: "USD Coin", network: NetworkId::Optimism },
-    TokenSpec { symbol: "USDC", name: "USD Coin", network: NetworkId::Solana },
-    TokenSpec { symbol: "USDT", name: "Tether", network: NetworkId::Arbitrum },
-    TokenSpec { symbol: "USDT", name: "Tether", network: NetworkId::Optimism },
-    TokenSpec { symbol: "USDT", name: "Tether", network: NetworkId::Solana },
+    TokenSpec {
+        symbol: "USDC",
+        name: "USD Coin",
+        network: NetworkId::Base,
+    },
+    TokenSpec {
+        symbol: "USDC",
+        name: "USD Coin",
+        network: NetworkId::Arbitrum,
+    },
+    TokenSpec {
+        symbol: "USDC",
+        name: "USD Coin",
+        network: NetworkId::Optimism,
+    },
+    TokenSpec {
+        symbol: "USDC",
+        name: "USD Coin",
+        network: NetworkId::Solana,
+    },
+    TokenSpec {
+        symbol: "USDT",
+        name: "Tether",
+        network: NetworkId::Arbitrum,
+    },
+    TokenSpec {
+        symbol: "USDT",
+        name: "Tether",
+        network: NetworkId::Optimism,
+    },
+    TokenSpec {
+        symbol: "USDT",
+        name: "Tether",
+        network: NetworkId::Solana,
+    },
 ];
 
 pub fn find_token(id: &str) -> Option<&'static TokenSpec> {

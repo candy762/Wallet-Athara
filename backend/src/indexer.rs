@@ -30,8 +30,15 @@ async fn sync_once(s: &AppState) -> anyhow::Result<()> {
             .await?;
 
     for (address, network, cursor) in watched {
-        let Ok(net) = network.parse::<NetworkId>() else { continue };
-        let (transfers, next) = match s.providers.chain.transfers_since(net, &address, cursor.as_deref()).await {
+        let Ok(net) = network.parse::<NetworkId>() else {
+            continue;
+        };
+        let (transfers, next) = match s
+            .providers
+            .chain
+            .transfers_since(net, &address, cursor.as_deref())
+            .await
+        {
             Ok(v) => v,
             Err(e) => {
                 warn!("transfers_since failed for {network}:{address}: {e}");
@@ -45,12 +52,14 @@ async fn sync_once(s: &AppState) -> anyhow::Result<()> {
             s.cache.del(&balances_key(net.as_str(), &address)).await;
         }
         if next != cursor {
-            sqlx::query("UPDATE watched_addresses SET cursor = $1 WHERE address = $2 AND network = $3")
-                .bind(next)
-                .bind(&address)
-                .bind(&network)
-                .execute(&s.db)
-                .await?;
+            sqlx::query(
+                "UPDATE watched_addresses SET cursor = $1 WHERE address = $2 AND network = $3",
+            )
+            .bind(next)
+            .bind(&address)
+            .bind(&network)
+            .execute(&s.db)
+            .await?;
         }
     }
 
@@ -69,7 +78,9 @@ async fn sync_once(s: &AppState) -> anyhow::Result<()> {
     .await?;
 
     for (hash, address, network) in pending {
-        let Ok(net) = network.parse::<NetworkId>() else { continue };
+        let Ok(net) = network.parse::<NetworkId>() else {
+            continue;
+        };
         match s.providers.chain.tx_status(net, &hash).await {
             Ok(TxStatus::Pending) => {}
             Ok(status) => {
@@ -91,10 +102,17 @@ async fn sync_once(s: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn upsert_confirmed(s: &AppState, net: NetworkId, address: &str, t: &Transfer) -> anyhow::Result<()> {
+async fn upsert_confirmed(
+    s: &AppState,
+    net: NetworkId,
+    address: &str,
+    t: &Transfer,
+) -> anyhow::Result<()> {
     let (kind, counterparty) = match t.kind {
         ChainTxKind::Swap => ("swapped", t.to.clone()),
-        ChainTxKind::Transfer if net.kind().normalize(&t.to) == address => ("received", t.from.clone()),
+        ChainTxKind::Transfer if net.kind().normalize(&t.to) == address => {
+            ("received", t.from.clone())
+        }
         ChainTxKind::Transfer => ("sent", t.to.clone()),
     };
     sqlx::query(

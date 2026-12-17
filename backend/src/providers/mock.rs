@@ -74,7 +74,9 @@ fn base_balance(addr: &str, token_id: &str) -> f64 {
 }
 
 fn fake_hash(kind: AddressKind) -> String {
-    let bytes: Vec<u8> = (0..4).flat_map(|_| *uuid::Uuid::new_v4().as_bytes()).collect();
+    let bytes: Vec<u8> = (0..4)
+        .flat_map(|_| *uuid::Uuid::new_v4().as_bytes())
+        .collect();
     match kind {
         AddressKind::Evm => {
             let mut hex = String::from("0x");
@@ -83,7 +85,10 @@ fn fake_hash(kind: AddressKind) -> String {
             }
             hex
         }
-        AddressKind::Solana => bytes.iter().map(|b| BASE58[*b as usize % BASE58.len()] as char).collect(),
+        AddressKind::Solana => bytes
+            .iter()
+            .map(|b| BASE58[*b as usize % BASE58.len()] as char)
+            .collect(),
     }
 }
 
@@ -100,7 +105,11 @@ impl Ledger {
 
     fn push(&mut self, transfer: Transfer, delay: Duration) {
         self.seq += 1;
-        self.transfers.push(StoredTransfer { seq: self.seq, visible_at: Instant::now() + delay, transfer });
+        self.transfers.push(StoredTransfer {
+            seq: self.seq,
+            visible_at: Instant::now() + delay,
+            transfer,
+        });
     }
 
     /// Gives a brand-new address a little history so the app has something to show.
@@ -109,24 +118,34 @@ impl Ledger {
             return;
         }
         let now = Utc::now();
-        let seed = |network: NetworkId, token_id: &str, from: &str, to: &str, amount: f64, days: i64| Transfer {
-            tx_hash: fake_hash(network.kind()),
-            network,
-            kind: ChainTxKind::Transfer,
-            token_id: token_id.to_string(),
-            to_token_id: None,
-            from: from.to_string(),
-            to: to.to_string(),
-            amount,
-            amount_out: None,
-            timestamp: now - ChronoDuration::days(days),
-        };
+        let seed =
+            |network: NetworkId, token_id: &str, from: &str, to: &str, amount: f64, days: i64| {
+                Transfer {
+                    tx_hash: fake_hash(network.kind()),
+                    network,
+                    kind: ChainTxKind::Transfer,
+                    token_id: token_id.to_string(),
+                    to_token_id: None,
+                    from: from.to_string(),
+                    to: to.to_string(),
+                    amount,
+                    amount_out: None,
+                    timestamp: now - ChronoDuration::days(days),
+                }
+            };
         let items = match kind {
             AddressKind::Evm => vec![
                 seed(NetworkId::Base, "USDC-base", CP_EVM, addr, 120.0, 5),
                 seed(NetworkId::Arbitrum, "USDT-arbitrum", addr, CP_EVM, 40.0, 3),
             ],
-            AddressKind::Solana => vec![seed(NetworkId::Solana, "USDC-solana", CP_SOL, addr, 200.0, 2)],
+            AddressKind::Solana => vec![seed(
+                NetworkId::Solana,
+                "USDC-solana",
+                CP_SOL,
+                addr,
+                200.0,
+                2,
+            )],
         };
         for t in items {
             self.push(t, Duration::ZERO);
@@ -147,7 +166,11 @@ impl MockChain {
 
 #[async_trait]
 impl ChainProvider for MockChain {
-    async fn balances(&self, network: NetworkId, address: &str) -> Result<Vec<RawBalance>, ProviderError> {
+    async fn balances(
+        &self,
+        network: NetworkId,
+        address: &str,
+    ) -> Result<Vec<RawBalance>, ProviderError> {
         let mut l = self.ledger();
         l.ensure_seeded(address, network.kind());
         Ok(CATALOG
@@ -156,7 +179,10 @@ impl ChainProvider for MockChain {
             .map(|t| {
                 let id = t.id();
                 let amount = round2(*l.balance(address, &id));
-                RawBalance { token_id: id, amount }
+                RawBalance {
+                    token_id: id,
+                    amount,
+                }
             })
             .collect())
     }
@@ -185,7 +211,9 @@ impl ChainProvider for MockChain {
             }
             max = max.max(s.seq);
             let t = &s.transfer;
-            if t.network == network && (kind.normalize(&t.from) == address || kind.normalize(&t.to) == address) {
+            if t.network == network
+                && (kind.normalize(&t.from) == address || kind.normalize(&t.to) == address)
+            {
                 out.push(t.clone());
             }
         }
@@ -196,13 +224,20 @@ impl ChainProvider for MockChain {
         Ok(mock_fee_usd(network))
     }
 
-    async fn broadcast(&self, network: NetworkId, signed_tx: &str) -> Result<String, ProviderError> {
-        let tx: MockTx = serde_json::from_str(signed_tx)
-            .map_err(|_| ProviderError::Rejected("signed_tx is not a valid mock transaction".into()))?;
+    async fn broadcast(
+        &self,
+        network: NetworkId,
+        signed_tx: &str,
+    ) -> Result<String, ProviderError> {
+        let tx: MockTx = serde_json::from_str(signed_tx).map_err(|_| {
+            ProviderError::Rejected("signed_tx is not a valid mock transaction".into())
+        })?;
         let kind = network.kind();
         let spec = find_token(&tx.token_id)
             .filter(|t| t.network == network)
-            .ok_or_else(|| ProviderError::Rejected("token is not available on this network".into()))?;
+            .ok_or_else(|| {
+                ProviderError::Rejected("token is not available on this network".into())
+            })?;
         if !valid_amount(tx.amount) {
             return Err(ProviderError::Rejected("invalid amount".into()));
         }
@@ -214,7 +249,10 @@ impl ChainProvider for MockChain {
         l.ensure_seeded(&from, kind);
         let have = *l.balance(&from, &token_id);
         if have + 1e-9 < tx.amount {
-            return Err(ProviderError::Rejected(format!("insufficient balance: you have {have:.2} {}", spec.symbol)));
+            return Err(ProviderError::Rejected(format!(
+                "insufficient balance: you have {have:.2} {}",
+                spec.symbol
+            )));
         }
 
         match tx.kind.as_str() {
@@ -224,7 +262,9 @@ impl ChainProvider for MockChain {
                     .as_deref()
                     .filter(|a| kind.is_valid(a))
                     .map(|a| kind.normalize(a))
-                    .ok_or_else(|| ProviderError::Rejected("missing or invalid recipient".into()))?;
+                    .ok_or_else(|| {
+                        ProviderError::Rejected("missing or invalid recipient".into())
+                    })?;
                 *l.balance(&from, &token_id) -= tx.amount;
                 *l.balance(&to, &token_id) += tx.amount;
                 l.push(
@@ -255,9 +295,16 @@ impl ChainProvider for MockChain {
                     .as_deref()
                     .filter(|a| to_kind.is_valid(a))
                     .map(|a| to_kind.normalize(a))
-                    .ok_or_else(|| ProviderError::Rejected("missing receiving address for destination network".into()))?;
+                    .ok_or_else(|| {
+                        ProviderError::Rejected(
+                            "missing receiving address for destination network".into(),
+                        )
+                    })?;
                 // A real swap/bridge computes the output on-chain; the mock trusts the quote.
-                let out = tx.amount_out.filter(|o| valid_amount(*o)).unwrap_or(tx.amount * 0.998);
+                let out = tx
+                    .amount_out
+                    .filter(|o| valid_amount(*o))
+                    .unwrap_or(tx.amount * 0.998);
                 *l.balance(&from, &token_id) -= tx.amount;
                 *l.balance(&to_addr, &to_spec.id()) += out;
                 l.push(
@@ -276,12 +323,20 @@ impl ChainProvider for MockChain {
                     CONFIRM_DELAY,
                 );
             }
-            other => return Err(ProviderError::Rejected(format!("unknown transaction kind '{other}'"))),
+            other => {
+                return Err(ProviderError::Rejected(format!(
+                    "unknown transaction kind '{other}'"
+                )))
+            }
         }
         Ok(hash)
     }
 
-    async fn tx_status(&self, _network: NetworkId, tx_hash: &str) -> Result<TxStatus, ProviderError> {
+    async fn tx_status(
+        &self,
+        _network: NetworkId,
+        tx_hash: &str,
+    ) -> Result<TxStatus, ProviderError> {
         let l = self.ledger();
         match l.transfers.iter().find(|s| s.transfer.tx_hash == tx_hash) {
             Some(s) if s.visible_at <= Instant::now() => Ok(TxStatus::Confirmed),
@@ -300,8 +355,20 @@ impl PriceProvider for MockPrices {
         let r4 = |x: f64| (x * 10_000.0).round() / 10_000.0;
         let r2 = |x: f64| (x * 100.0).round() / 100.0;
         Ok(HashMap::from([
-            ("USDC".to_string(), PriceInfo { price_usd: r4(1.0 + 0.0004 * t.sin()), change_24h: r2(0.01 * (t / 7.0).sin()) }),
-            ("USDT".to_string(), PriceInfo { price_usd: r4(1.0 + 0.0006 * (t + 2.0).sin()), change_24h: r2(0.02 * (t / 5.0).cos()) }),
+            (
+                "USDC".to_string(),
+                PriceInfo {
+                    price_usd: r4(1.0 + 0.0004 * t.sin()),
+                    change_24h: r2(0.01 * (t / 7.0).sin()),
+                },
+            ),
+            (
+                "USDT".to_string(),
+                PriceInfo {
+                    price_usd: r4(1.0 + 0.0006 * (t + 2.0).sin()),
+                    change_24h: r2(0.02 * (t / 5.0).cos()),
+                },
+            ),
         ]))
     }
 }
@@ -310,7 +377,12 @@ pub struct MockQuotes;
 
 #[async_trait]
 impl QuoteProvider for MockQuotes {
-    async fn quote(&self, from: &TokenSpec, to: &TokenSpec, amount: f64) -> Result<RouteQuote, ProviderError> {
+    async fn quote(
+        &self,
+        from: &TokenSpec,
+        to: &TokenSpec,
+        amount: f64,
+    ) -> Result<RouteQuote, ProviderError> {
         let bridge = from.network != to.network;
         let fee_percent = if bridge { 0.2 } else { 0.1 };
         let bridge_fee_usd = if bridge { 0.30 } else { 0.0 };

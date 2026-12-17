@@ -7,7 +7,7 @@ pub mod mock;
 use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -92,7 +92,11 @@ pub struct RouteQuote {
 #[async_trait]
 pub trait ChainProvider: Send + Sync {
     /// Balances of every catalog token on `network` for `address`.
-    async fn balances(&self, network: NetworkId, address: &str) -> Result<Vec<RawBalance>, ProviderError>;
+    async fn balances(
+        &self,
+        network: NetworkId,
+        address: &str,
+    ) -> Result<Vec<RawBalance>, ProviderError>;
     /// Confirmed transfers touching `address` after `cursor`, plus the next cursor.
     async fn transfers_since(
         &self,
@@ -102,8 +106,10 @@ pub trait ChainProvider: Send + Sync {
     ) -> Result<(Vec<Transfer>, Option<String>), ProviderError>;
     async fn fee_usd(&self, network: NetworkId) -> Result<f64, ProviderError>;
     /// Relay an already-signed transaction. The gateway never sees private keys.
-    async fn broadcast(&self, network: NetworkId, signed_tx: &str) -> Result<String, ProviderError>;
-    async fn tx_status(&self, network: NetworkId, tx_hash: &str) -> Result<TxStatus, ProviderError>;
+    async fn broadcast(&self, network: NetworkId, signed_tx: &str)
+        -> Result<String, ProviderError>;
+    async fn tx_status(&self, network: NetworkId, tx_hash: &str)
+        -> Result<TxStatus, ProviderError>;
 }
 
 #[async_trait]
@@ -114,7 +120,12 @@ pub trait PriceProvider: Send + Sync {
 
 #[async_trait]
 pub trait QuoteProvider: Send + Sync {
-    async fn quote(&self, from: &TokenSpec, to: &TokenSpec, amount: f64) -> Result<RouteQuote, ProviderError>;
+    async fn quote(
+        &self,
+        from: &TokenSpec,
+        to: &TokenSpec,
+        amount: f64,
+    ) -> Result<RouteQuote, ProviderError>;
 }
 
 #[derive(Clone)]
